@@ -14,6 +14,7 @@
 #include "src/logging.h"
 #include "src/platform/common.h"
 #include "src/platform/linux/input/inputtino_seat.h"
+#include "src/platform/linux/input/inputtino_xtest_fallback.h"
 #include "src/utility.h"
 
 using namespace std::literals;
@@ -63,6 +64,16 @@ namespace platf {
       }
       if (!keyboard) {
         BOOST_LOG(warning) << "Unable to create virtual keyboard: " << keyboard.getErrorMessage();
+      }
+      // If either inputtino device failed (typically: no /dev/uinput in
+      // containers), try to bring up the XTest fallback so the session is at
+      // least pointer/keyboard-usable. See #3569.
+      if (!mouse || !keyboard) {
+        if (xtest_fallback::ensure_initialized()) {
+          BOOST_LOG(info) << "inputtino virtual device unavailable; falling back to XTest for "
+                          << (!mouse ? "mouse " : "")
+                          << (!keyboard ? "keyboard" : "");
+        }
       }
     }
 

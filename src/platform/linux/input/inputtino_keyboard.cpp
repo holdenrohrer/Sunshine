@@ -10,6 +10,7 @@
 // local includes
 #include "inputtino_common.h"
 #include "inputtino_keyboard.h"
+#include "inputtino_xtest_fallback.h"
 #include "src/config.h"
 #include "src/logging.h"
 #include "src/platform/common.h"
@@ -167,6 +168,8 @@ namespace platf::keyboard {
       } else {
         (*raw->keyboard).press(modcode);
       }
+    } else if (xtest_fallback::keyboard_available()) {
+      xtest_fallback::keyboard_key(modcode, release);
     }
   }
 
@@ -202,6 +205,34 @@ namespace platf::keyboard {
       /* releasing <SHIFT> and <CTRL> */
       (*raw->keyboard).release(0xA0);  // LEFTSHIFT
       (*raw->keyboard).release(0xA2);  // LEFTCTRL
+    } else if (xtest_fallback::keyboard_available()) {
+      // Mirror the inputtino unicode path via XTest. Many X clients accept the
+      // Ctrl+Shift+U IBus / GTK compose sequence; clients that don't will
+      // simply ignore it, matching the legacy fallback's best-effort behavior.
+      auto utf8_str = boost::locale::conv::to_utf<wchar_t>(utf8, utf8 + size, "UTF-8");
+      auto utf32_str = boost::locale::conv::utf_to_utf<char32_t>(utf8_str);
+      auto hex_unicode = to_hex(utf32_str);
+      BOOST_LOG(debug) << "Unicode (XTest fallback), typing U+"sv << hex_unicode;
+
+      xtest_fallback::keyboard_key(0xA2, false);  // LEFTCTRL
+      xtest_fallback::keyboard_key(0xA0, false);  // LEFTSHIFT
+      xtest_fallback::keyboard_key(0x55, false);  // U
+      xtest_fallback::keyboard_key(0x55, true);
+
+      for (auto &ch : hex_unicode) {
+        auto key_str = "KEY_"s + ch;
+        auto keycode = libevdev_event_code_from_name(EV_KEY, key_str.c_str());
+        auto wincode = key_mappings.find(keycode);
+        if (keycode == -1 || wincode == key_mappings.end()) {
+          BOOST_LOG(warning) << "Unicode (XTest fallback), unable to find keycode for: "sv << ch;
+        } else {
+          xtest_fallback::keyboard_key(wincode->second, false);
+          xtest_fallback::keyboard_key(wincode->second, true);
+        }
+      }
+
+      xtest_fallback::keyboard_key(0xA0, true);  // LEFTSHIFT
+      xtest_fallback::keyboard_key(0xA2, true);  // LEFTCTRL
     }
   }
 }  // namespace platf::keyboard

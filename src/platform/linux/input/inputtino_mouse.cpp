@@ -10,6 +10,7 @@
 // local includes
 #include "inputtino_common.h"
 #include "inputtino_mouse.h"
+#include "inputtino_xtest_fallback.h"
 #include "src/config.h"
 #include "src/logging.h"
 #include "src/platform/common.h"
@@ -22,12 +23,16 @@ namespace platf::mouse {
   void move(input_raw_t *raw, int deltaX, int deltaY) {
     if (raw->mouse) {
       (*raw->mouse).move(deltaX, deltaY);
+    } else if (xtest_fallback::mouse_available()) {
+      xtest_fallback::mouse_move(deltaX, deltaY);
     }
   }
 
   void move_abs(input_raw_t *raw, const touch_port_t &touch_port, float x, float y) {
     if (raw->mouse) {
       (*raw->mouse).move_abs(x, y, touch_port.width, touch_port.height);
+    } else if (xtest_fallback::mouse_available()) {
+      xtest_fallback::mouse_move_abs(x, y, touch_port.width, touch_port.height);
     }
   }
 
@@ -59,18 +64,24 @@ namespace platf::mouse {
       } else {
         (*raw->mouse).press(btn_type);
       }
+    } else if (xtest_fallback::mouse_available()) {
+      xtest_fallback::mouse_button(button, release);
     }
   }
 
   void scroll(input_raw_t *raw, int high_res_distance) {
     if (raw->mouse) {
       (*raw->mouse).vertical_scroll(high_res_distance);
+    } else if (xtest_fallback::mouse_available()) {
+      xtest_fallback::mouse_scroll(high_res_distance);
     }
   }
 
   void hscroll(input_raw_t *raw, int high_res_distance) {
     if (raw->mouse) {
       (*raw->mouse).horizontal_scroll(high_res_distance);
+    } else if (xtest_fallback::mouse_available()) {
+      xtest_fallback::mouse_hscroll(high_res_distance);
     }
   }
 
